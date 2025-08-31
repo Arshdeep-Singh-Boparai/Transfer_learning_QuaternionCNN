@@ -4,11 +4,11 @@ Music genre classification is a task to classify audio clips into genres such as
 
 
 ## Dataset
-GTZAN dataset can be downloaded from [here](http://marsyas.info/downloads/datasets.html).
+Music Genre Classification (GTZAN) dataset can be downloaded from [here](http://marsyas.info/downloads/datasets.html).
 
-ESC-50 dataset can be downloaded from [here](https://github.com/karolpiczak/ESC-50).
+Environmental sound classificartion (ESC-50) dataset can be downloaded from [here](https://github.com/karolpiczak/ESC-50).
 
-RAVDESS dataset can be downloaded from [here](https://zenodo.org/records/1188976).
+Speech emotion recognition (RAVDESS) dataset can be downloaded from [here](https://zenodo.org/records/1188976).
 
 ## Run the code
 
@@ -18,19 +18,13 @@ Download and upzip data, the data looks like:
 
 <pre>
 dataset_root
-├── blues (100 files)
-├── classical (100 files)
-├── country (100 files)
-├── disco (100 files)
-├── hiphop (100 files)
-├── jazz (100 files)
-├── metal (100 files)
-├── pop (100 files)
-├── reggae (100 files)
-└── rock (100 files)
+├── class 1  
+├── class 2
+├── class 3
+├── ...
+├── class n
 </pre>
 
-Similarly for ESC-50 and RAVDESS datasets.
 
 **1. Requirements** 
 
@@ -48,7 +42,7 @@ Before runing above,
 
 (1) Modify the paths of dataset and your workspace.
 
-(2) Modify QCNNs_transfer_to_gtzan-master/utils/config.py [clip_samples and labels]
+(2) Modify QCNNs_transfer_to_gtzan-master/utils/config.py [clip_samples (length) and labels (include name of classes)]
 
 ```
 Edit `pytorch/models.py` →  to specify checkpoint path and sorted index path:  
@@ -61,6 +55,8 @@ Edit `pytorch/models.py` →  to specify checkpoint path and sorted index path:
 
 ## Model
 A pruned Quaternion CNN14 and Quaternion ResNet38, pruned at 'p' ={0.25,0.50,0.75} is fine-tuned. We use 10-fold cross validation for GTZAN classification, 5-fold cross validation for ESC-50, 4-fold cross validation for RAVDESS.
+
+Please change xxxx to 10 for GTZAN, 5 for ESC-50 and 4 for RAVDESS in util/features.py  : `'fold': np.arange(len(audio_names)) % xxxx + 1}`
 
 ## Checkpoint download
 [Link here]()
