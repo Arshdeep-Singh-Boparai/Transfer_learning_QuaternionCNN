@@ -1,0 +1,193 @@
+import numpy as np
+import h5py
+import csv
+import time
+import logging
+import os
+import glob
+import matplotlib.pyplot as plt
+import logging
+
+import config
+from utilities import int16_to_float32
+
+
+class GtzanDataset(object):
+    def __init__(self):
+        """This class takes the meta of an audio clip as input, and return 
+        the waveform and target of the audio clip. This class is used by DataLoader. 
+        Args:
+          clip_samples: int
+          classes_num: int
+        """
+        pass
+    
+    def __getitem__(self, meta):
+        """Load waveform and target of an audio clip.
+        
+        Args:
+          meta: {
+            'audio_name': str, 
+            'hdf5_path': str, 
+            'index_in_hdf5': int}
+        Returns: 
+          data_dict: {
+            'audio_name': str, 
+            'waveform': (clip_samples,), 
+            'target': (classes_num,)}
+        """
+        hdf5_path = meta['hdf5_path']
+        index_in_hdf5 = meta['index_in_hdf5']
+
+        with h5py.File(hdf5_path, 'r') as hf:
+            audio_name = hf['audio_name'][index_in_hdf5].decode()
+            waveform = int16_to_float32(hf['waveform'][index_in_hdf5])
+            target = hf['target'][index_in_hdf5].astype(np.float32)
+
+        data_dict = {
+            'audio_name': audio_name, 'waveform': waveform, 'target': target}
+            
+        return data_dict
+
+
+class Base(object):
+    def __init__(self, indexes_hdf5_path, batch_size, random_seed):
+        """Base class of train sampler.
+        
+        Args:
+          indexes_hdf5_path: string
+          batch_size: int
+          black_list_csv: string
+          random_seed: int
+        """
+        self.batch_size = batch_size
+        self.random_state = np.random.RandomState(random_seed)
+
+        # Load target
+        load_time = time.time()
+
+        with h5py.File(indexes_hdf5_path, 'r') as hf:
+            self.audio_names = [audio_name.decode() for audio_name in hf['audio_name'][:]]
+            # self.hdf5_paths = [hdf5_path.decode() for hdf5_path in hf['hdf5_path'][:]]
+            self.indexes_in_hdf5 = hf['index_in_hdf5'][:]
+            self.targets = hf['target'][:].astype(np.float32)
+            self.folds = hf['fold'][:].astype(np.int32)
+        
+        (self.audios_num, self.classes_num) = self.targets.shape
+        logging.info('Training number: {}'.format(self.audios_num))
+        logging.info('Load target time: {:.3f} s'.format(time.time() - load_time))
+
+
+
+class TrainSampler(object):
+    def __init__(self, hdf5_path, holdout_fold, batch_size, exclude_class_index=None, random_seed=1234):
+        """Balanced sampler. Generate batch meta for training.
+
+        Args:
+          hdf5_path: string
+          holdout_fold: int
+          batch_size: int
+          exclude_class_index: int or None
+          random_seed: int
+        """
+        self.hdf5_path = hdf5_path
+        self.batch_size = batch_size
+        self.exclude_class_index = exclude_class_index
+        self.random_state = np.random.RandomState(random_seed)
+
+        with h5py.File(hdf5_path, 'r') as hf:
+            self.folds = hf['fold'][:].astype(np.int32)
+            self.targets = hf['target'][:].astype(np.float32)
+
+        train_fold_indexes = np.where(self.folds != int(holdout_fold))[0]
+
+        if exclude_class_index is not None:
+            self.indexes = [i for i in train_fold_indexes if self.targets[i][exclude_class_index] != 1.0]
+        else:
+            self.indexes = train_fold_indexes.tolist()
+
+        self.audios_num = len(self.indexes)
+        self.random_state.shuffle(self.indexes)
+        self.pointer = 0
+
+    def __iter__(self):
+        batch_size = self.batch_size
+        while True:
+            batch_meta = []
+            i = 0
+            while i < batch_size:
+                index = self.indexes[self.pointer]
+                self.pointer += 1
+
+                if self.pointer >= self.audios_num:
+                    self.pointer = 0
+                    self.random_state.shuffle(self.indexes)
+
+                batch_meta.append({
+                    'hdf5_path': self.hdf5_path,
+                    'index_in_hdf5': index})
+                i += 1
+
+            yield batch_meta
+
+    def state_dict(self):
+        return {'indexes': self.indexes, 'pointer': self.pointer}
+
+    def load_state_dict(self, state):
+        self.indexes = state['indexes']
+        self.pointer = state['pointer']
+
+
+class EvaluateSampler(object):
+    def __init__(self, hdf5_path, holdout_fold, batch_size, exclude_class_index=None, random_seed=1234):
+        """Sampler for evaluation. Generates batch metadata for validation fold.
+
+        Args:
+          hdf5_path: string
+          holdout_fold: int
+          batch_size: int
+          exclude_class_index: int or None
+          random_seed: int
+        """
+        self.hdf5_path = hdf5_path
+        self.batch_size = batch_size
+
+        with h5py.File(hdf5_path, 'r') as hf:
+            self.folds = hf['fold'][:].astype(np.int32)
+            self.targets = hf['target'][:].astype(np.float32)
+
+        val_fold_indexes = np.where(self.folds == int(holdout_fold))[0]
+
+        if exclude_class_index is not None:
+            self.indexes = [i for i in val_fold_indexes if self.targets[i][exclude_class_index] != 1.0]
+        else:
+            self.indexes = val_fold_indexes.tolist()
+
+        self.audios_num = len(self.indexes)
+
+    def __iter__(self):
+        batch_size = self.batch_size
+        pointer = 0
+
+        while pointer < self.audios_num:
+            batch_indexes = np.arange(pointer, min(pointer + batch_size, self.audios_num))
+            batch_meta = [{
+                'hdf5_path': self.hdf5_path,
+                'index_in_hdf5': self.indexes[i]
+            } for i in batch_indexes]
+            pointer += batch_size
+            yield batch_meta
+
+def collate_fn(list_data_dict, exclude_class_index=None):
+    np_data_dict = {}
+
+    if exclude_class_index is not None:
+        for d in list_data_dict:
+            assert d['target'][exclude_class_index] == 0.0, \
+                f"Found excluded class index {exclude_class_index} in batch!"
+
+    for key in list_data_dict[0].keys():
+        np_data_dict[key] = np.array([data_dict[key] for data_dict in list_data_dict])
+    
+    return np_data_dict
+
