@@ -58,22 +58,16 @@ A pruned Quaternion CNN14 and Quaternion ResNet38, pruned at 'p' ={0.25,0.50,0.7
 
 Please change xxxx to 10 for GTZAN, 5 for ESC-50 and 4 for RAVDESS in util/features.py  : `'fold': np.arange(len(audio_names)) % xxxx + 1}`
 
-## Checkpoint download
-[Link here]()
+## Checkpoint (QCNN14, QResNet38) download
+[Link here](https://doi.org/10.5281/zenodo.16987715)
 
 ## Results
 
-------------------------------------
+(will be uodated soon)
 ...
 </pre>
 
-## Reference
-
-[GTZAN]
-[ESC-50]
-[RAVDESS]
-[PANNs]
 
 
 # Citation
-Under review...
+A Singh, V Abrol, Mark D. Plumbley, "Compressing Quaternion Convolutional Neural Networks for Audio Classification", under review (arXived version [link](https://arxiv.org/abs/2510.21388))
