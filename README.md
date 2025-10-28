@@ -1,4 +1,4 @@
-# GTZAN, ESC-50, RAVDESS classification finetuned on pruned Quaternion CNNs.
+# Pruned Quaternion CNNs for GTZAN, ESC-50, RAVDESS classification
 
 Music genre classification is a task to classify audio clips into genres such as jazz, classical, etc. GTZAN is a music genre dataset containing 1000 30-second audio clips with 10 genres. In this codebase, we fine-tune pruned QCNN14/QResNet38 [1] to build music classification systems.
 
